@@ -1,0 +1,14 @@
+﻿PLF110-TWRP v1.0.0 发布文件 SHA256 校验清单
+生成日期：2026-12-31
+算法：SHA256
+格式：<sha256>  <大小(B)>  <文件名>
+
+6d30b2e8a01ecd8b24d03174f6bec053325d4f7d59a315dc9300e1603c3fe8c3  14159  00-README-release-notes-v1.0.0.txt
+0e775856bf71cb173d3b2e5dc0b46169b8caa6911d48d9eab9f8dbfc0fb73c2f  720157779  01-REQUIRED-PLF110-TWRP-3.7.1-classic-v1.0.0-images.zip
+13bd0588a21f25695273aba59e184c3d42c061890a19b8b5437237ab343212cd  1472921487  01-REQUIRED-PLF110-TWRP-oneclick-tool-v1.0.0.zip
+30272130f9865438b08cd6e9b29e32b25f8269b3d4c248d2877cf07a5dd683b2  10049  02-post-coolap-copyable-v1.0.0.txt
+90a5e4838a7d34cb4f57c60d5519910783e9bd846b45ca10ce8586dee70e4aed  14255  02-release-record-v1.0.0.txt
+b1665afcc67c1058af84a5ac97a29c050784babeb996e51c1bb03fedac818067  18445452  03-source-and-license-v1.0.0.zip
+cc0c2b66da89b2b9f20a962261779a29988de54a0d2ff6b3dd3ee3d72a44f16f  17187  04-flash-and-usage-guide-v1.0.0.md
+
+（本文件 05-checksums-v1.0.0.txt 不包含自身哈希）

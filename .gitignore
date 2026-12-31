@@ -1,0 +1,7 @@
+# 仅忽略临时/系统文件；发布仓库内的文档、源码包与校验清单需要提交
+*.tmp
+*.bak
+*.log
+__pycache__/
+.DS_Store
+Thumbs.db

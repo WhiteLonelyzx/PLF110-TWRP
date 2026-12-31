@@ -1,0 +1,205 @@
+PLF110-TWRP v1.0.0（原版 TWRP 3.7.1 经典界面 · 14 固件适配 · 一键刷入）发布说明
+================================================================================
+
+发布日期：2026-12-31（首个公开版 v1.0.0）
+适用设备：一加 Ace 5 竞速版 PLF110（内部代号 subaru，设备树代号 op60f9l1，天玑 9400e / MT6989T_e）
+适配系统：ColorOS 15 / 16 / 17，共 14 个固件版本（见下表）
+真机实测：PLF110_17.0.0.101(CN01)，内核 6.1.157-android14-11-o-ga05da223fb30，A/B 槽位 a，已解锁 BL + KernelSU root。
+
+⚠️ 三条必须先看懂的红线
+------------------------
+1. 必须已解锁 Bootloader；只适用于 PLF110 / op60f9l1，不要刷到其它机型。
+2. 刷 TWRP 前，必须先在 fastbootd 用【原厂 vbmeta_<槽位> 备份】关闭 AVB 校验：
+     fastboot --disable-verity --disable-verification flash vbmeta_a <原厂 vbmeta_a 备份>
+   然后再刷 vendor_boot_a。一键刷入工具 v1.0.0【尚未自动执行这一步】，用工具前也要先手动做一次。
+   （同机 YARP README 明确要求每次刷 vendor_boot 先刷 vbmeta；2026-12-31 本机实测确认：先关 vbmeta
+    后系统与 TWRP 均正常，回读 flags=00 00 00 03）。
+3. 只写 vendor_boot_<当前槽位>（另加第 2 条的 vbmeta flags 改写）。不要碰 lk / preloader / boot /
+   init_boot / super 等分区；不要回锁 BL；不要在系统无法开机时执行 fastboot reboot fastboot
+   （2026-10-02 历史事故真实原因：系统完全损坏仍反复尝试进 fastbootd 失败导致重启循环，不是 ARB/熔断）。
+
+一、下载哪个文件
+----------------
+GitHub Release：https://github.com/WhiteLonelyzx/PLF110-TWRP/releases/tag/v1.0.0
+Gitea 镜像：    https://git.lonixbox.xyz/lonix/PLF110-TWRP/releases/tag/v1.0.0
+自有服务器：    https://lonixbox.xyz/mods/root/plf110-twrp/   （只保留最新版）
+                https://lonixbox.xyz/mods/root/plf110-twrp/v1.0.0/
+
+普通用户（推荐，自动识别固件/内核/槽位）：
+  01-REQUIRED-PLF110-TWRP-oneclick-tool-v1.0.0.zip
+  大小：1,472,921,487 B（约 1.40 GiB）
+  SHA256：13bd0588a21f25695273aba59e184c3d42c061890a19b8b5437237ab343212cd
+  内容：一键刷入TWRP.bat / Flash-TWRP.ps1 / Self-Test.ps1 / README-使用说明.md /
+        images\（14 份 TWRP 镜像 + manifest.csv + .sha256）/ stock\（14 份原厂回滚镜像）/
+        platform-tools\ / drivers\（Google/OPPO/MTK 驱动 + WinUSB 绑定说明）/
+        tools\（payload-dumper-go + 自助适配说明）/ docs\（DeepTesting APK）/ ★刷前必读-先关vbmeta.txt
+  注意：解压后先读 ★刷前必读-先关vbmeta.txt 与 README-使用说明.md 第 2.1 节！
+        运行前请先手动完成“关闭 vbmeta 校验”，工具本身不会自动做。
+
+只想手动刷 / 只下载 TWRP 镜像：
+  01-REQUIRED-PLF110-TWRP-3.7.1-classic-v1.0.0-images.zip
+  大小：720,157,779 B（约 686.8 MiB）
+  SHA256：0e775856bf71cb173d3b2e5dc0b46169b8caa6911d48d9eab9f8dbfc0fb73c2f
+  内容：14 份 TWRP 镜像（PLF110_TWRP-3.7.1-classic_<固件>_kernel<内核>.img）+ 对应 .sha256 +
+        manifest.csv + 刷前必读.txt
+
+源码 / 许可（GPL 随附）：
+  03-source-and-license-v1.0.0.zip
+  大小：18,445,452 B（约 17.6 MiB）
+  SHA256：b1665afcc67c1058af84a5ac97a29c050784babeb996e51c1bb03fedac818067
+  内容：设备树（含 prebuilt/recovery/root/tools/vibrator）、设备树补丁、recovery_patches.diff、
+        打包/验证脚本、证据日志、技术文档、GPL-3.0 与 NOTICE。
+
+其它说明性附件（校验值见 05-checksums-v1.0.0.txt）：
+  00-README-release-notes-v1.0.0.txt（本文件）
+  02-post-coolap-copyable-v1.0.0.txt（发帖正文）
+  02-release-record-v1.0.0.txt（发布记录）
+  04-flash-and-usage-guide-v1.0.0.md（详细使用与刷入指南）
+  05-checksums-v1.0.0.txt（全部附件/文件 SHA256）
+
+二、最简刷入流程（手动，17.0.0.101 实测）
+----------------------------------------
+前提：系统能正常开机；adb/fastboot 已装好；USB 调试已授权。
+
+0) 备份当前 vendor_boot_a 与 vbmeta_a（root 可用 dd；或从官方 OTA 提取；务必留好备份）：
+     su -c 'dd if=/dev/block/by-name/vendor_boot_a of=/sdcard/vendor_boot_a.img'
+     su -c 'dd if=/dev/block/by-name/vbmeta_a of=/sdcard/vbmeta_a.img'
+     adb pull /sdcard/vendor_boot_a.img ; adb pull /sdcard/vbmeta_a.img
+   （也可在 fastbootd 之前由一键工具尝试备份；没有 root 时至少确保有官方 OTA 包可提取原厂镜像）
+
+1) 进入 fastbootd（不是经典 fastboot）：
+     adb reboot fastboot
+     fastboot getvar is-userspace     → 应为 yes
+     fastboot getvar current-slot     → a 或 b（下面以 a 为例；b 槽把 _a 换成 _b）
+     fastboot getvar unlocked         → 应为 yes
+
+2) 【关键】先关闭 vbmeta 校验（用原厂 vbmeta 备份，不要用第三方 patched vbmeta）：
+     fastboot --disable-verity --disable-verification flash vbmeta_a vbmeta_a.img
+   成功应看到：
+     Rewriting vbmeta struct at offset: 0
+     Sending 'vbmeta_a' (8192 KB) OKAY
+     Writing 'vbmeta_a' OKAY
+   实测回读 /dev/block/by-name/vbmeta_a 偏移 120 的 4 字节由 00 00 00 00 变为 00 00 00 03。
+
+3) 刷入与当前系统版本完全匹配的 TWRP 镜像（先核对 SHA256）：
+     fastboot flash vendor_boot_a PLF110_TWRP-3.7.1-classic_17.0.0.101_kernel6.1.157.img
+   成功应看到 Sending 'vendor_boot_a' (65536 KB) OKAY / Writing 'vendor_boot_a' OKAY。
+   （千万不要 --slot=all，保留另一槽原厂作保险）
+
+4) 重启回系统：
+     fastboot reboot
+   实测系统正常开机（PLF110_17.0.0.101(CN01)）。
+
+5) 进入 TWRP：
+     adb reboot recovery
+   或关机后按 电源+音量下。⚠️ 实测本机 MTK fastbootd 下执行 fastboot reboot recovery 会返回
+   “Rebooting into recovery OKAY”但手机并不会真正重启（界面仍停在 fastbootd），不要依赖它。
+
+6) 首次进入：等待几秒（TEE/KeyMint 启动，实测约 2.25 秒），输入锁屏密码完成 /data 解密；
+   若失败先等 5~10 秒再试，或查看 TWRP 的 /tmp/recovery.log（Advanced → Log）中 tee_ready 记录。
+
+三、真机验证结果（2026-12-31，PLF110 / 17.0.0.101）
+------------------------------------------------
+已验证正常：
+- 刷入与启动：TWRP 3.7.1_16-op60f9l1-e3b5be4f-dirty；中文 zh_CN；Starting the UI...；日志无 E: 错误。
+- 解密：early_tee（persist mounted, mcRegistry=ok, mobicore stable=3, svc=running）；
+        op60f9l1: wait tee_ready=1 waited=2250ms keymint=running keystore2=running；
+        User 0 Decrypted Successfully!；/data 解密后 /dev/block/dm-24 f2fs rw（221G 总/49G 可用），
+        /data/media/0 可访问；/metadata、/cache、/mnt/vendor/persist、vendor/odm/dlkm 等正常挂载。
+- 交互与显示：触控（touchpanel event2）输入密码成功；分辨率 1080x2392；背光 2048/4095。
+- ADB/root：adb shell 为 uid=0(root)（context u:r:su:s0）；adbd、KeyMint/Gatekeeper、keystore2 正常。
+- MTP 默认关闭：sys.usb.config=adb，无 mtp 进程。
+- fstab：12 个新增 backup=1 分区条目已在设备 recovery.fstab 中确认（实际逐个备份/恢复尚未测试）。
+
+尚未逐项实测 / 仅静态验证：
+- 其余 13 个固件版本：仅镜像级交叉验证（14/14 VERIFY_OK）与 qemu-user 启动验证，尚未逐版本真机验证。
+- 震动体感（已向 /sys/class/leds/vibrator/brightness 写入 100→0，体感待确认）、备份/恢复整流程、
+  MTP 传输、OTG exFAT/NTFS、卡刷官方 OTA、Sideload、File Manager、Terminal、截图。
+- 一键刷入工具 v1.0.0 未自动处理 vbmeta（见下）。
+
+四、支持固件（14 个，必须严格匹配）
+----------------------------------
+ColorOS 15（内核 6.1.115）：
+  15.0.2.104 / 15.0.2.206 / 15.0.2.303 / 15.0.2.305 / 15.0.2.306 / 15.0.2.410 / 15.0.2.501 / 15.0.2.600
+  （15.0.2.206 与 15.0.2.306 原厂 vendor_boot 字节相同，TWRP 镜像 SHA256 也相同）
+ColorOS 16：
+  16.0.0.203（6.1.134）/ 16.0.7.200（6.1.134）/ 16.0.8.302（6.1.157）/ 16.0.10.501（6.1.157）
+ColorOS 17：
+  17.0.0.101（6.1.157）★ 已真机验证 / 17.0.1.200（6.1.172）
+镜像命名：PLF110_TWRP-3.7.1-classic_<固件版本>_kernel<内核>.img；每份 64 MiB（67,108,864 B）。
+未收录：16.0.1.300 / 16.0.2.401 / 16.0.3.500 / 16.0.5.701 / 16.0.8.301 / 16.0.9.402（暂无公开全量包），
+可用指南第 7 节自助适配。
+
+五、已修复 / 特性亮点
+---------------------
+- 原版 TWRP 3.7.1 经典界面（非 LVGL/GUI2）；中文默认、UTC+8、24 小时制。
+- Android 16 基线（TWRP-Test twrp-16.0 @ e3b5be4f）+ AIDL KeyMint 3 + Trustonic TEE，支持 ColorOS 16/17 解密。
+- cross 打包保留各固件原厂 platform fragment（内核模块/模块表/first_stage fstab）+ DTB + bootconfig，
+  并用各自原厂 salt/fingerprint 重算 AVB footer（Algorithm NONE，64 MiB）；14/14 独立验证通过。
+- 12 个关键分区 backup=1：modem、persist、protect1、protect2、nvdata、nvcfg、frp、proinfo、nvram、otp、
+  boot_para、para。
+- 经典 UI 震动反馈（移植自 YARP 思路，直接驱动 regulator-vibrator 节点）。
+- 修复 Format Data 时 /mnt/vendor 等挂载导致 dynamic partitions EBUSY（UnmapSuperDevices 先 detach）。
+- 隐藏 vendor_boot v4 下不可用的“重刷 TWRP”，并跳过刷机后自动重刷；MTP 默认关闭并每次启动强制清零。
+- 保留经典 TWRP 能力：ADB / Sideload / Terminal / File Manager / Fastbootd / 截图 / OTG / exFAT / NTFS /
+  F2FS / EXT4 修复工具 / 卡刷官方 OTA（otacerts.zip、update_engine_sideload、mtk_plpath_utils）。
+- 一键刷入工具：自动识别固件/内核/槽位→匹配镜像→强制 SHA256→fastbootd 刷入→回滚；含 USB 驱动与
+  WinUSB 手动绑定说明；Self-Test 27/27 PASS。
+
+六、已知问题 / 限制（v1.0.0）
+-----------------------------
+1. 【外观问题，本版先不修】TWRP 里点“息屏”/按电源键不会真正熄屏：屏幕仍亮，只在顶部透出小号时间
+   （如 18:42）、底部显示“滑动滑块解锁”半透明遮罩；滑动滑块后恢复正常操作。
+   源码原因（已定位）：BoardConfig.mk 中 TW_NO_SCREEN_TIMEOUT := true 与 TW_NO_SCREEN_BLANK := true
+   把 gui/blanktimer.cpp 的 blank()/resetTimerAndUnblank()/checkForTimeout() 编译为空；而
+   GUIAction::togglebacklight() → blankTimer.toggleBlank() 未受保护，仍执行 ChangeOverlay("lock")，
+   弹出半透明 lock 页面（slider 动作为空参数 overlay，仅清除遮罩）。不会调用 gr_fb_blank 或写亮度 0。
+   影响评估：不影响备份、恢复、刷写、解密、ADB、挂载等实际功能；仅视觉误导与屏幕常亮略耗电。
+   后续修复：移除 TW_NO_SCREEN_TIMEOUT（并评估 TW_NO_SCREEN_BLANK）恢复真正熄屏，或隐藏息屏绑定。
+2. 一键刷入工具 v1.0.0 未自动关闭/恢复 vbmeta、也不检测 flags —— 请按第二节手动先关 vbmeta。
+3. 若使用把 ro.boot.flash.locked 伪装成 1 的模块，一键工具会误判 BL 锁定并拦截；请临时关闭伪装或手动刷。
+4. 仅 17.0.0.101 真机验证；其余 13 个固件仅镜像级/模拟器验证。
+5. MTK 无公开 DA，刷坏自救门槛高：严禁降级/替换 lk/preloader、严禁回锁 BL；系统坏时不要 fastboot reboot fastboot。
+6. 早期“刷低版本会 ARB 熔断/eFuse”说法已撤销（同机 YARP 无熔断说法；2026-10-02 事故真实原因是系统损坏
+   仍反复尝试进 fastbootd 失败导致重启循环）。
+
+七、回滚 / OTA
+--------------
+- 只想从 TWRP 回原厂（保留已关闭的 vbmeta）：fastbootd 刷回对应原厂 vendor_boot：
+    fastboot flash vendor_boot_a stock\vendor_boot-<当前固件>.img
+  （一键工具菜单 [2] 会按当前固件自动匹配 stock\ 原厂镜像；工具 v1.0.0 不自动恢复 vbmeta）
+- 彻底回原厂 / 准备接收官方 OTA（务必先刷 vendor_boot 再刷 vbmeta）：
+    fastboot flash vendor_boot_a stock\vendor_boot-<当前固件>.img
+    fastboot flash vbmeta_a vbmeta_a_backup.img
+    fastboot reboot
+- 之后每次官方 OTA 可能重写 vbmeta 与 vendor_boot；升级后需重新“关 vbmeta → 刷匹配的新版 TWRP”。
+- 回滚素材：一键工具 stock\ 内 14 份原厂 vendor_boot；原厂 vbmeta 需用你自己的备份或从官方 OTA 提取。
+
+八、校验值
+----------
+01-REQUIRED-PLF110-TWRP-3.7.1-classic-v1.0.0-images.zip
+  720,157,779 B   sha256 0e775856bf71cb173d3b2e5dc0b46169b8caa6911d48d9eab9f8dbfc0fb73c2f
+01-REQUIRED-PLF110-TWRP-oneclick-tool-v1.0.0.zip
+  1,472,921,487 B sha256 13bd0588a21f25695273aba59e184c3d42c061890a19b8b5437237ab343212cd
+03-source-and-license-v1.0.0.zip
+  18,445,452 B    sha256 b1665afcc67c1058af84a5ac97a29c050784babeb996e51c1bb03fedac818067
+其余 5 个说明/记录/指南/校验文件见 05-checksums-v1.0.0.txt。
+17.0.0.101 的 TWRP 镜像（64 MiB）：sha256 8d2ca42a046793eda2507daf6c0a61d0e8fac654c50e0a6aec85cd598d2add4a。
+
+九、源码与许可
+--------------
+TWRP：GPL-3.0；AOSP 组件：Apache-2.0 等；设备树基于 muli-521/android_device_oneplus_op60f9l1（YARP）。
+本项目修改（设备树、recovery 补丁、打包/验证脚本、文档）为 GPL-3.0；源码与补丁随 03 附件与 GitHub/Gitea
+仓库公开；第三方与预编译组件归属见 NOTICE.txt。完整构建树约 60GB 不随包分发，源码包与“源码与构建说明”
+提供固定上游提交（manifest 814b5531 / recovery e3b5be4f）与重建步骤。
+
+十、发布渠道
+------------
+GitHub 仓库：https://github.com/WhiteLonelyzx/PLF110-TWRP
+GitHub Release：https://github.com/WhiteLonelyzx/PLF110-TWRP/releases/tag/v1.0.0
+Gitea 仓库：https://git.lonixbox.xyz/lonix/PLF110-TWRP
+Gitea Release：https://git.lonixbox.xyz/lonix/PLF110-TWRP/releases/tag/v1.0.0
+自有服务器：https://lonixbox.xyz/mods/root/plf110-twrp/
+            https://lonixbox.xyz/mods/root/plf110-twrp/v1.0.0/
+
+—— Lonix（WhiteLonelyzx），2026-12-31

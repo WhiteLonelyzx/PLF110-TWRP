@@ -1,0 +1,82 @@
+PLF110-TWRP v1.0.0 — 第三方组件、来源与许可说明
+================================================
+
+本项目（PLF110-TWRP：一加 Ace 5 竞速版 PLF110 / op60f9l1 的 TWRP 3.7.1 经典界面适配）
+由 Lonix（GitHub: WhiteLonelyzx）整理、修改与构建，除特别说明外：
+  - 本项目的设备树补丁、打包/验证脚本、文档、一键刷入工具：GNU GPL v3.0（见 LICENSE）。
+  - TWRP / AOSP 衍生部分遵循其原始许可证（TWRP: GPL-3.0；AOSP: Apache-2.0 等）。
+
+一、Recovery 基座
+-----------------
+1. Team Win Recovery Project (TWRP)
+   - 项目：https://github.com/TeamWin / https://twrp.me
+   - 许可证：GNU General Public License v3.0
+   - 本镜像使用 TWRP-Test 的 `twrp-16.0` 分支（Android 16 基线，支持 AIDL KeyMint 3
+     与 metadata/FBE 解密，同时仍保留经典 TWRP 3.7.1 gui/ 与 twrpminui）。
+2. TWRP-Test 平台清单与源码
+   - 清单仓库：platform_manifest_twrp_aosp，分支 `twrp-16.0`，固定提交 `814b5531`
+     （2026-10-23；manifest: Track our LVGL repos (#4)）。
+   - `bootable/recovery` 固定提交：`e3b5be4f2fed69330fd7bfe2bd90878fff5c81fe`
+     （2026-10-28；recovery: merge System fstab aliases before staging partitions）。
+   - 本项目的修改（`twrp.cpp` 强制经典 GUI、`partitionmanager.cpp` unmount/tee_ready、
+     `data.cpp` 默认值、`twinstall.cpp` 跳过 v4 自动重刷、`twrpminui/events.cpp` 震动）
+     以补丁形式随源码包公开：`recovery_patches.diff`。
+3. Android Open Source Project (AOSP) / LineageOS 等组件
+   - 许可证：Apache License 2.0（部分组件为 BSD/MIT 等，详见各自源码）。
+   - 包括但不限于 frameworks/base 裁剪模块、external/icu、system/security/keystore2、
+     libvintf、libgui2/LVGL（虽然经典界面不启动，但源码树仍链接）。
+4. Trustonic / MediaTek 相关预编译组件
+   - `mcDriverDaemon`、`mcRegistry`（tabin/tlbin）、`mediatek-drm.ko` 等来自设备/开源预编译
+     文件或公开仓库，用于 TEE/mcRegistry 与显示，版权归 Trustonic / MediaTek 等原权利人。
+   - KeyMint / Gatekeeper HAL（trustonic）与 keystore2、update_engine_sideload、
+     mtk_plpath_utils 等来自对应 AOSP/厂商源码构建或设备树预编译。
+
+二、设备树来源
+--------------
+1. 设备树基准：`muli-521/android_device_oneplus_op60f9l1`（YARP / TWRP-Test 设备树）及其
+   YARP 发布仓库 `yarp_device_oneplus_op60f9l1` 的公开内容（原厂 vendor_boot 归档、补丁思路、
+   刷入教程等）。原设备树未附独立许可证文件，版权归原作者所有；本项目在原仓库公开内容的
+   基础上进行经典 UI 强制、TEE 等待、分区备份、震动、打包等改造（补丁见 `04-设备树/patches`
+   与 `recovery_patches.diff`）。如原作者对使用方式有异议，请联系调整。
+2. 原厂固件与分区镜像（`stock/vendor_boot-*.img`、`vbmeta*.img` 等）
+   - 来自一加/OPPO ColorOS 官方固件包与设备本机备份，版权归 OnePlus/OPPO 及相应权利人所有；
+     仅用于设备恢复、打包适配与回滚，不主张任何所有权。
+3. 预编译二进制/blobs
+   - `04-设备树/device/oneplus/op60f9l1/prebuilt`、`recovery/root` 内包含从原厂固件/公开
+     设备树提取的预编译二进制与库，版权归各自权利人；仅供本设备 recovery 正常使用，请勿
+     单独商用再分发。
+
+三、第三方工具（一键刷入工具内随附）
+------------------------------------
+1. Android SDK Platform-Tools（adb / fastboot 等）：Apache License 2.0。
+2. Google USB Driver r13：Google 官方分发许可。
+3. OPPO/一加 USB Driver V4.0.1.6：OPPO/一加官方分发许可。
+4. MediaTek MTK USB All V1.0.8：MediaTek 官方分发许可。
+5. payload-dumper-go：见其随附 `payload-dumper-go_README.md` 与上游仓库许可证。
+6. DeepTesting 官方深度测试 APK：一加官方应用，仅用于官方解锁流程参考，版权归 OnePlus。
+7. `drivers/legacy_fallback/fastboot_driver_64.exe`：社区来源备用驱动，仅手动备用，版权归
+   原作者；如官方/手动 WinUSB 可用请勿使用。
+
+四、灵感与特性参考
+------------------
+OrangeFox Recovery、PitchBlack Recovery Project (PBRP)、SkyHawk Recovery Project (SHRP)
+等第三方 Recovery 的功能设计（关键分区备份、震动反馈、中文体验等）为本项目补全提供参考，
+本项目未复制其代码，仅在原版 TWRP 3.7.1 框架内独立实现等效功能。
+
+五、免责声明
+------------
+本软件按“现状”提供，不附带任何明示或暗示担保。刷机有风险（包括但不限于数据丢失、无法
+开机、设备变砖）；使用前请自行备份并阅读发布说明中的前提与红线（解锁 BL、先关闭 vbmeta、
+仅刷 vendor_boot、不要降级 lk/preloader、不要在系统损坏时 fastboot reboot fastboot）。
+因误操作、版本不匹配或设备个体差异导致的后果由使用者自行承担。
+
+六、GPL 源码获取
+----------------
+- 本仓库及 Release 附件 `03-source-and-license-v1.0.0.zip` 包含：
+  设备树（含补丁与预编译）、recovery 修改补丁（`recovery_patches.diff`）、打包/验证脚本、
+  构建说明与证据文件。
+- 完整 TWRP/AOSP 源码请按 `源码与构建说明.md` 中的上游仓库与固定提交获取；本项目对 GPL
+  部分的修改均已随附补丁公开。完整 60GB 级构建树不适合放入 Git 仓库；如需对应树，可按
+  说明脚本复现或联系作者。
+
+最后更新：2026-12-31
